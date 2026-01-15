@@ -12,11 +12,11 @@ import {
 
 const adminNavItems: NavItem[] = [
   { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-  { label: 'Teachers', href: '/admin', icon: Users },
-  { label: 'Students', href: '/admin', icon: GraduationCap },
-  { label: 'Forms', href: '/admin', icon: FileText },
-  { label: 'Sessions', href: '/admin', icon: DatabaseZap },
-  { label: 'Settings', href: '/admin', icon: Settings },
+  { label: 'Teachers', href: '/admin/teachers', icon: Users },
+  { label: 'Students', href: '/admin/students', icon: GraduationCap },
+  { label: 'Forms', href: '/admin/forms', icon: FileText },
+  { label: 'Sessions', href: '/admin/sessions', icon: DatabaseZap },
+  { label: 'Settings', href: '/admin/settings', icon: Settings },
 ];
 
 export default function AdminLayout({
