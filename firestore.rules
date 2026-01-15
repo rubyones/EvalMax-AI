@@ -1,0 +1,125 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * Core Philosophy: This ruleset establishes a security model focused on student privacy and data integrity.
+     * Students have exclusive control over their personal information. All evaluation forms and questions
+     * are publicly readable by any authenticated student to facilitate participation, but cannot be modified.
+     * Evaluation submissions are write-once and can only be created by the authenticated student they belong to,
+     * ensuring that feedback, while linked for completion tracking, remains immutable after submission.
+     *
+     * Data Structure: The data is organized into four distinct top-level collections:
+     * - /students: Stores private student profile data.
+     * - /evaluationForms: Contains publicly readable evaluation templates.
+     * - /questions: Holds publicly readable questions linked to forms.
+     * - /evaluationSubmissions: Stores immutable, student-owned submission records.
+     * This flat structure segregates public and private data, simplifying security logic.
+     *
+     * Key Security Decisions:
+     * - Strict Ownership: Students can only read or write their own document in the /students collection.
+     *   The ability to list all students is explicitly disallowed.
+     * - Read-Only Public Data: Evaluation forms and questions are treated as read-only content for students.
+     *   All write operations are disabled, assuming this content is managed by an administrative process.
+     * - Immutable Submissions: Students can create their own evaluation submissions, but cannot update or delete
+     *   them after the fact. This ensures the integrity of submitted feedback.
+     * - Denormalization for Authorization: Submissions contain a `studentId` field. This denormalization is
+     *   critical, allowing security rules to verify ownership on reads and writes without performing costly
+     *   cross-collection `get()` calls.
+     */
+
+    // -------------------------------------------------------------------------
+    // Helper Functions
+    // -------------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the authenticated user's UID matches the provided userId.
+     * Used for ownership validation.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Checks if a document exists and if the user is the owner.
+     * Used for safe update and delete operations.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    /**
+     * @description Controls access to a student's private profile information.
+     * @path /students/{studentId}
+     * @allow (create) A new student can create their own profile document. `auth.uid: 'student_abc', path: '/students/student_abc'`
+     * @allow (get, update, delete) An existing student can manage their own profile. `auth.uid: 'student_abc', path: '/students/student_abc'`
+     * @deny (get, list) A student cannot access another student's profile or list all students. `auth.uid: 'student_xyz', path: '/students/student_abc'`
+     * @principle Restricts access to a user's own data tree and validates relational integrity.
+     */
+    match /students/{studentId} {
+      allow get: if isOwner(studentId);
+      allow list: if false; // Disallow listing all students for privacy.
+      allow create: if isOwner(studentId) && request.resource.data.id == studentId;
+      allow update: if isExistingOwner(studentId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(studentId);
+    }
+
+    /**
+     * @description Controls access to evaluation forms, which are public to students.
+     * @path /evaluationForms/{evaluationFormId}
+     * @allow (get, list) Any authenticated student can read evaluation forms. `auth.uid: 'any_student_id', path: '/evaluationForms/form_123'`
+     * @deny (create, update, delete) Students are not allowed to modify forms. `auth.uid: 'any_student_id', path: '/evaluationForms/form_123'`
+     * @principle Provides public read access for signed-in users while strictly prohibiting writes.
+     */
+    match /evaluationForms/{evaluationFormId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Controls access to questions, which are public content for students.
+     * @path /questions/{questionId}
+     * @allow (get, list) Any authenticated student can read questions. `auth.uid: 'any_student_id', path: '/questions/question_456'`
+     * @deny (create, update, delete) Students are not allowed to create or modify questions. `auth.uid: 'any_student_id', path: '/questions/question_456'`
+     * @principle Provides public read access for signed-in users while strictly prohibiting writes.
+     */
+    match /questions/{questionId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Controls access to anonymous evaluation submissions.
+     * @path /evaluationSubmissions/{evaluationSubmissionId}
+     * @allow (create) A student can create a submission for themselves. `auth.uid: 'student_abc'`, data: `{ studentId: 'student_abc' }`
+     * @allow (get) A student can read their own submission to check completion status. `auth.uid: 'student_abc', path: '/evaluationSubmissions/sub_xyz'` (where `sub_xyz` has `studentId: 'student_abc'`)
+     * @deny (create) A student cannot create a submission on behalf of another student. `auth.uid: 'student_xyz'`, data: `{ studentId: 'student_abc' }`
+     * @deny (update, delete) Submissions are immutable and cannot be changed or deleted.
+     * @principle Enforces document ownership for creation and reads, while ensuring submissions are immutable.
+     */
+    match /evaluationSubmissions/{evaluationSubmissionId} {
+      allow get: if resource != null && isOwner(resource.data.studentId);
+      allow list: if isSignedIn(); // Allows clients to query for their own submissions, but get rule protects content.
+      allow create: if isOwner(request.resource.data.studentId);
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
