@@ -21,7 +21,13 @@ import {
   YAxis,
   ResponsiveContainer,
 } from 'recharts';
-import { Users, GraduationCap, FileText, DatabaseZap, Sprout } from 'lucide-react';
+import {
+  Users,
+  GraduationCap,
+  FileText,
+  DatabaseZap,
+  Sprout,
+} from 'lucide-react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import { EvaluationForm, EvaluationSubmission } from '@/lib/types';
@@ -94,72 +100,117 @@ export default function AdminDashboard() {
     try {
       const batch = writeBatch(firestore);
 
-      // 1. Seed Teacher
-      const teacherId = 'teacher_user_id_placeholder'; // Replace with a real one if auth is set up
+      // --- USER IDs (must match auth users if you want to test dashboards) ---
+      const teacherId = 'T8iXv2i8gOfw1gG3Y4jK5kC9lGh1'; // Corresponds to teacher@evalmax.edu
+      const studentId = 'eY2kP5nC8vA3rB6tG9sV1wX4iFh2'; // Corresponds to student@evalmax.edu
+
+      // --- 1. Seed Teacher ---
       const teacherRef = doc(firestore, 'teachers', teacherId);
       batch.set(teacherRef, {
         id: teacherId,
         name: 'Mr. David Chen',
-        email: 'd.chen@evalmax.edu',
+        email: 'teacher@evalmax.edu',
+      });
+      
+      // --- 2. Seed Student ---
+      const studentRef = doc(firestore, 'students', studentId);
+      batch.set(studentRef, {
+        id: studentId,
+        email: 'student@evalmax.edu',
+        studentId: 'S12345678',
       });
 
-      // 2. Seed Questions
+      // --- 3. Seed Questions ---
       const q1Ref = doc(firestore, 'questions', 'q1_intro_cs');
       const q2Ref = doc(firestore, 'questions', 'q2_intro_cs');
       const q3Ref = doc(firestore, 'questions', 'q3_intro_cs');
       const q4Ref = doc(firestore, 'questions', 'q1_adv_algo');
       const q5Ref = doc(firestore, 'questions', 'q2_adv_algo');
-      
-      batch.set(q1Ref, { id: 'q1_intro_cs', text: 'The course objectives were clear.', type: 'likert' });
-      batch.set(q2Ref, { id: 'q2_intro_cs', text: 'The instructor was effective in teaching the material.', type: 'likert' });
-      batch.set(q3Ref, { id: 'q3_intro_cs', text: 'What was your favorite part of the course?', type: 'short-answer' });
-      batch.set(q4Ref, { id: 'q1_adv_algo', text: 'The assignments were challenging and relevant.', type: 'yes-no' });
-      batch.set(q5Ref, { id: 'q2_adv_algo', text: 'Which topic did you find most difficult?', type: 'multiple-choice', options: ['Dynamic Programming', 'Graph Algorithms', 'NP-Completeness', 'Amortized Analysis'] });
 
-      // 3. Seed Evaluation Forms
-      const form1Ref = doc(firestore, 'evaluationForms', 'form1_intro_cs');
+      batch.set(q1Ref, {
+        id: 'q1_intro_cs',
+        text: 'The course objectives were clear.',
+        type: 'likert',
+      });
+      batch.set(q2Ref, {
+        id: 'q2_intro_cs',
+        text: 'The instructor was effective in teaching the material.',
+        type: 'likert',
+      });
+      batch.set(q3Ref, {
+        id: 'q3_intro_cs',
+        text: 'What was your favorite part of the course?',
+        type: 'short-answer',
+      });
+      batch.set(q4Ref, {
+        id: 'q1_adv_algo',
+        text: 'The assignments were challenging and relevant.',
+        type: 'yes-no',
+      });
+      batch.set(q5Ref, {
+        id: 'q2_adv_algo',
+        text: 'Which topic did you find most difficult?',
+        type: 'multiple-choice',
+        options: [
+          'Dynamic Programming',
+          'Graph Algorithms',
+          'NP-Completeness',
+          'Amortized Analysis',
+        ],
+      });
+
+      // --- 4. Seed Evaluation Forms ---
+      const form1Id = 'form1_intro_cs';
+      const form1Ref = doc(firestore, 'evaluationForms', form1Id);
       batch.set(form1Ref, {
-        id: 'form1_intro_cs',
+        id: form1Id,
         name: 'CS101: Introduction to Computer Science',
         description: 'Fall 2024 evaluation for the introductory CS course.',
         teacherId: teacherId,
         questionIds: ['q1_intro_cs', 'q2_intro_cs', 'q3_intro_cs'],
       });
 
-      const form2Ref = doc(firestore, 'evaluationForms', 'form2_adv_algo');
+      const form2Id = 'form2_adv_algo';
+      const form2Ref = doc(firestore, 'evaluationForms', form2Id);
       batch.set(form2Ref, {
-        id: 'form2_adv_algo',
+        id: form2Id,
         name: 'CS450: Advanced Algorithms',
         description: 'Fall 2024 evaluation for the advanced algorithms course.',
         teacherId: teacherId,
         questionIds: ['q1_adv_algo', 'q2_adv_algo'],
       });
-      
+
+      // --- 5. Seed an Evaluation Submission ---
+      const submissionRef = doc(collection(firestore, 'evaluationSubmissions'));
+      batch.set(submissionRef, {
+        id: submissionRef.id,
+        studentId: studentId,
+        evaluationFormId: form2Id,
+        submissionDate: new Date().toISOString(),
+        responses: ['yes', 'Graph Algorithms'],
+        comments: 'The graph theory part was tough but very rewarding. Great course!',
+        teacherName: 'Mr. David Chen',
+      });
+
       await batch.commit();
 
       toast({
         title: 'Database Seeded!',
-        description: 'Sample teachers, questions, and evaluations have been created.',
+        description: 'Sample data has been created for all user roles.',
       });
-
     } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'Error Seeding Data',
-            description: error.message,
-        });
-        console.error(error);
+      toast({
+        variant: 'destructive',
+        title: 'Error Seeding Data',
+        description: error.message,
+      });
+      console.error(error);
     } finally {
-        setIsSeeding(false);
+      setIsSeeding(false);
     }
   };
 
-
   const isLoading = l1 || l2 || l3 || l4;
-
-  if (isLoading) {
-    return <div>Loading...</div>;
-  }
 
   return (
     <div className="space-y-6">
@@ -171,7 +222,11 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-headline">
-              {teachers?.length || 0}
+              {isLoading ? (
+                <div className="h-8 w-12 bg-muted-foreground/20 animate-pulse rounded-md" />
+              ) : (
+                teachers?.length || 0
+              )}
             </div>
             <p className="text-xs text-muted-foreground">Currently active</p>
           </CardContent>
@@ -183,7 +238,11 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-headline">
-              {students?.length || 0}
+              {isLoading ? (
+                <div className="h-8 w-12 bg-muted-foreground/20 animate-pulse rounded-md" />
+              ) : (
+                students?.length || 0
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
               Enrolled in the system
@@ -197,7 +256,11 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-headline">
-              {forms?.length || 0}
+              {isLoading ? (
+                <div className="h-8 w-12 bg-muted-foreground/20 animate-pulse rounded-md" />
+              ) : (
+                forms?.length || 0
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
               For the current semester
@@ -213,7 +276,11 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-headline">
-              {submissions?.length || 0}
+              {isLoading ? (
+                <div className="h-8 w-12 bg-muted-foreground/20 animate-pulse rounded-md" />
+              ) : (
+                submissions?.length || 0
+              )}
             </div>
             <p className="text-xs text-muted-foreground">Across all forms</p>
           </CardContent>
@@ -226,31 +293,35 @@ export default function AdminDashboard() {
             <CardDescription>Last 6 months</CardDescription>
           </CardHeader>
           <CardContent className="pl-2">
-            <ChartContainer config={chartConfig} className="h-[300px] w-full">
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart accessibilityLayer data={chartData}>
-                  <CartesianGrid vertical={false} />
-                  <XAxis
-                    dataKey="month"
-                    tickLine={false}
-                    tickMargin={10}
-                    axisLine={false}
-                    tickFormatter={(value) => value.slice(0, 3)}
-                  />
-                  <YAxis tickLine={false} axisLine={false} />
-                  <ChartTooltip
-                    cursor={false}
-                    content={<ChartTooltipContent indicator="dot" />}
-                  />
-                  <ChartLegend content={<ChartLegendContent />} />
-                  <Bar
-                    dataKey="submissions"
-                    fill="var(--color-submissions)"
-                    radius={8}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </ChartContainer>
+            {isLoading ? (
+              <div className="w-full h-[300px] bg-muted-foreground/10 animate-pulse rounded-md" />
+            ) : (
+              <ChartContainer config={chartConfig} className="h-[300px] w-full">
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart accessibilityLayer data={chartData}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis
+                      dataKey="month"
+                      tickLine={false}
+                      tickMargin={10}
+                      axisLine={false}
+                      tickFormatter={(value) => value.slice(0, 3)}
+                    />
+                    <YAxis tickLine={false} axisLine={false} />
+                    <ChartTooltip
+                      cursor={false}
+                      content={<ChartTooltipContent indicator="dot" />}
+                    />
+                    <ChartLegend content={<ChartLegendContent />} />
+                    <Bar
+                      dataKey="submissions"
+                      fill="var(--color-submissions)"
+                      radius={8}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </ChartContainer>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -268,7 +339,8 @@ export default function AdminDashboard() {
             {isSeeding ? 'Seeding...' : 'Seed Sample Data'}
           </Button>
           <p className="text-sm text-muted-foreground mt-2">
-            Populate the database with sample teachers, questions, and evaluation forms.
+            Populate the database with sample teachers, students, questions,
+            evaluations, and submissions.
           </p>
         </CardContent>
       </Card>
