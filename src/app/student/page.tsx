@@ -45,8 +45,8 @@ export default function StudentDashboard() {
                     <TableHeader>
                         <TableRow>
                         <TableHead>Course</TableHead>
-                        <TableHead>Teacher</TableHead>
-                        <TableHead>Deadline</TableHead>
+                        <TableHead className="hidden md:table-cell">Teacher</TableHead>
+                        <TableHead className="hidden sm:table-cell">Deadline</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead className="text-right">Action</TableHead>
                         </TableRow>
@@ -55,8 +55,8 @@ export default function StudentDashboard() {
                         {evaluations.map((ev) => (
                         <TableRow key={ev.course}>
                             <TableCell className="font-medium">{ev.course}</TableCell>
-                            <TableCell>{ev.teacher}</TableCell>
-                            <TableCell>{ev.deadline}</TableCell>
+                            <TableCell className="hidden md:table-cell">{ev.teacher}</TableCell>
+                            <TableCell className="hidden sm:table-cell">{ev.deadline}</TableCell>
                             <TableCell>
                                 <Badge variant={ev.status === 'Completed' ? 'default' : 'secondary'} className={ev.status === 'Completed' ? 'bg-green-600' : 'bg-amber-400'}>{ev.status}</Badge>
                             </TableCell>

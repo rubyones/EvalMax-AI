@@ -25,7 +25,7 @@ const evaluations = [
 export default function TeacherDashboard() {
   return (
     <div className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Courses</CardTitle>
@@ -73,9 +73,9 @@ export default function TeacherDashboard() {
                     <TableHeader>
                         <TableRow>
                         <TableHead>Course</TableHead>
-                        <TableHead>Course Code</TableHead>
-                        <TableHead>Submissions</TableHead>
-                        <TableHead>Avg. Score</TableHead>
+                        <TableHead className="hidden sm:table-cell">Course Code</TableHead>
+                        <TableHead className="hidden md:table-cell">Submissions</TableHead>
+                        <TableHead className="hidden md:table-cell">Avg. Score</TableHead>
                         <TableHead>Status</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -83,9 +83,9 @@ export default function TeacherDashboard() {
                         {evaluations.map((ev) => (
                         <TableRow key={ev.code}>
                             <TableCell className="font-medium">{ev.course}</TableCell>
-                            <TableCell>{ev.code}</TableCell>
-                            <TableCell>{ev.submissions}</TableCell>
-                            <TableCell className="font-headline">{ev.avgScore}</TableCell>
+                            <TableCell className="hidden sm:table-cell">{ev.code}</TableCell>
+                            <TableCell className="hidden md:table-cell">{ev.submissions}</TableCell>
+                            <TableCell className="font-headline hidden md:table-cell">{ev.avgScore}</TableCell>
                             <TableCell>
                                 <Badge variant={ev.status === 'Completed' ? 'default' : 'secondary'} className={ev.status === 'Completed' ? 'bg-green-600' : ''}>{ev.status}</Badge>
                             </TableCell>
