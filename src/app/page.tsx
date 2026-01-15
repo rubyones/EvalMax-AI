@@ -15,7 +15,6 @@ import Link from 'next/link';
 import { useAuth } from '@/firebase';
 import {
   initiateEmailSignIn,
-  initiateEmailSignUp,
 } from '@/firebase/non-blocking-login';
 import { useRouter } from 'next/navigation';
 import React from 'react';
@@ -30,11 +29,6 @@ function LoginForm({ role }: { role: 'student' | 'teacher' | 'admin' }) {
 
   const handleLogin = () => {
     initiateEmailSignIn(auth, email, password);
-    router.push(`/${role}`);
-  };
-
-  const handleSignUp = () => {
-    initiateEmailSignUp(auth, email, password);
     router.push(`/${role}`);
   };
 
@@ -61,24 +55,14 @@ function LoginForm({ role }: { role: 'student' | 'teacher' | 'admin' }) {
           className="bg-background/80"
         />
       </div>
-      <div className="flex gap-2">
-        <Button
-          onClick={handleLogin}
-          className="w-full font-bold bg-accent text-accent-foreground shadow-lg hover:bg-accent/90 focus-visible:ring-accent transform hover:scale-105 transition-transform"
-        >
-          Login as {roleCapitalized}
-        </Button>
-        <Button
-          onClick={handleSignUp}
-          variant="secondary"
-          className="w-full font-bold shadow-lg transform hover:scale-105 transition-transform"
-        >
-          Sign Up
-        </Button>
-      </div>
+      <Button
+        onClick={handleLogin}
+        className="w-full font-bold bg-accent text-accent-foreground shadow-lg hover:bg-accent/90 focus-visible:ring-accent transform hover:scale-105 transition-transform"
+      >
+        Login as {roleCapitalized}
+      </Button>
       <p className="text-xs text-center text-muted-foreground pt-2">
-        This is a demo. You can login with the pre-filled credentials or sign
-        up.
+        This is a demo. You can login with the pre-filled credentials.
       </p>
     </div>
   );
