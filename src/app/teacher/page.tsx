@@ -68,7 +68,7 @@ export default function TeacherDashboard() {
                 </CardContent>
             </Card>
         </div>
-        <Card>
+        <Card className="hover:shadow-lg transition-shadow">
             <CardHeader>
                 <CardTitle className="font-headline text-2xl">Recent Evaluations</CardTitle>
                 <CardDescription>Overview of your course evaluations for the current semester.</CardDescription>
@@ -86,13 +86,13 @@ export default function TeacherDashboard() {
                     </TableHeader>
                     <TableBody>
                         {evaluations.map((ev) => (
-                        <TableRow key={ev.code} className="transition-colors hover:bg-muted/50">
+                        <TableRow key={ev.code} className="transition-colors hover:bg-muted/50 cursor-pointer">
                             <TableCell className="font-medium">{ev.course}</TableCell>
                             <TableCell className="hidden sm:table-cell text-muted-foreground">{ev.code}</TableCell>
                             <TableCell className="hidden md:table-cell text-muted-foreground">{ev.submissions}</TableCell>
                             <TableCell className="font-headline hidden lg:table-cell">{ev.avgScore}</TableCell>
                             <TableCell className="text-right">
-                                <Badge variant={ev.status === 'Completed' ? 'default' : 'secondary'} className={ev.status === 'Completed' ? 'bg-green-100 text-green-800 border-green-200' : 'bg-amber-100 text-amber-800 border-amber-200'}>{ev.status}</Badge>
+                                <Badge variant={ev.status === 'Completed' ? 'default' : 'secondary'} className={`transition-colors ${ev.status === 'Completed' ? 'bg-green-100 text-green-800 border-green-200' : 'bg-amber-100 text-amber-800 border-amber-200'}`}>{ev.status}</Badge>
                             </TableCell>
                         </TableRow>
                         ))}
