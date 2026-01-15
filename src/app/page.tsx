@@ -24,8 +24,8 @@ function LoginForm({ role }: { role: 'student' | 'teacher' | 'admin' }) {
   const auth = useAuth();
   const router = useRouter();
 
-  const [email, setEmail] = React.useState(`${role}@evalmax.edu`);
-  const [password, setPassword] = React.useState('password');
+  const email = `${role}@evalmax.edu`;
+  const password = 'password';
 
   const handleLogin = () => {
     initiateEmailSignIn(auth, email, password);
@@ -34,27 +34,9 @@ function LoginForm({ role }: { role: 'student' | 'teacher' | 'admin' }) {
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor={`${role}-email`}>Email</Label>
-        <Input
-          id={`${role}-email`}
-          type="email"
-          placeholder="m@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="bg-background/80"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor={`${role}-password`}>Password</Label>
-        <Input
-          id={`${role}-password`}
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="bg-background/80"
-        />
-      </div>
+      <p className="text-center text-sm text-muted-foreground">
+        Click below to log in as a {role}.
+      </p>
       <Button
         onClick={handleLogin}
         className="w-full font-bold bg-accent text-accent-foreground shadow-lg hover:bg-accent/90 focus-visible:ring-accent transform hover:scale-105 transition-transform"
