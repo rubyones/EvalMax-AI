@@ -34,6 +34,10 @@ function LoginForm({ role }: { role: 'student' | 'teacher' | 'admin' }) {
 
   return (
     <div className="space-y-4">
+      <div className="space-y-2 rounded-md bg-muted/50 p-4 text-sm">
+        <p><strong>Email:</strong> {email}</p>
+        <p><strong>Password:</strong> {password}</p>
+      </div>
       <p className="text-center text-sm text-muted-foreground">
         Click below to log in as a {role}.
       </p>
