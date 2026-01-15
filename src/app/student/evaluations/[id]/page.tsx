@@ -11,29 +11,69 @@ import {
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  useDoc,
+  useFirebase,
+  addDocumentNonBlocking,
+  useMemoFirebase,
+} from '@/firebase';
+import { collection, doc, query, where } from 'firebase/firestore';
 import { ArrowLeft, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-
-const questions = [
-    "The course materials (e.g., textbooks, readings, videos) were relevant and helpful.",
-    "The instructor was well-prepared for classes.",
-    "The instructor communicated concepts clearly.",
-    "The assignments and exams accurately reflected the course content.",
-    "I received timely and constructive feedback on my work.",
-    "The instructor was accessible and willing to help outside of class.",
-    "The overall learning environment was positive and inclusive.",
-];
+import React, { useState } from 'react';
+import { useCollection } from '@/firebase';
 
 export default function EvaluationPage({ params }: { params: { id: string } }) {
-    const router = useRouter();
+  const router = useRouter();
+  const { firestore, user } = useFirebase();
+  const [responses, setResponses] = useState<{ [key: string]: string }>({});
+  const [comments, setComments] = useState('');
 
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        // Here you would typically submit the form data
-        console.log('Evaluation submitted for id:', params.id);
-        router.push('/student');
+  const formRef = useMemoFirebase(
+    () => (firestore ? doc(firestore, 'evaluationForms', params.id) : null),
+    [firestore, params.id]
+  );
+  const { data: evaluationForm, isLoading: isLoadingForm } = useDoc(formRef);
+
+  const questionsQuery = useMemoFirebase(() => {
+    if (!firestore || !evaluationForm?.questionIds) return null;
+    return query(
+      collection(firestore, 'questions'),
+      where('id', 'in', evaluationForm.questionIds)
+    );
+  }, [firestore, evaluationForm]);
+
+  const { data: questions, isLoading: isLoadingQuestions } =
+    useCollection(questionsQuery);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !firestore) return;
+
+    const submissionData = {
+      studentId: user.uid,
+      evaluationFormId: params.id,
+      submissionDate: new Date().toISOString(),
+      responses: questions?.map(
+        (q) => responses[q.id] || 'Not Answered'
+      ) || [],
+      comments: comments,
     };
+
+    const submissionsCol = collection(firestore, 'evaluationSubmissions');
+    addDocumentNonBlocking(submissionsCol, submissionData);
+
+    router.push('/student');
+  };
+
+  const handleResponseChange = (questionId: string, value: string) => {
+    setResponses((prev) => ({ ...prev, [questionId]: value }));
+  };
+
+  if (isLoadingForm || isLoadingQuestions) {
+    return <div>Loading...</div>;
+  }
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -45,49 +85,111 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
       </Button>
       <Card className="shadow-lg">
         <CardHeader>
-          <CardTitle className="font-headline text-3xl">Course Evaluation</CardTitle>
-          <CardDescription>Advanced Calculus - Mr. David Chen</CardDescription>
+          <CardTitle className="font-headline text-3xl">
+            {evaluationForm?.name}
+          </CardTitle>
+          <CardDescription>{evaluationForm?.description}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-8">
-            {questions.map((q, index) => (
-                <Card key={index} className="p-4 bg-muted/20">
-                    <Label className="font-medium text-base mb-3 block">{index + 1}. {q}</Label>
-                    <RadioGroup defaultValue="neutral" className="flex items-center space-x-2 md:space-x-6">
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="strongly-disagree" id={`q${index}-sd`} />
-                        <Label htmlFor={`q${index}-sd`}>Strongly Disagree</Label>
+            {questions?.map((q, index) => (
+              <Card key={q.id} className="p-4 bg-muted/20">
+                <Label className="font-medium text-base mb-3 block">
+                  {index + 1}. {q.text}
+                </Label>
+                {q.type === 'likert' && (
+                  <RadioGroup
+                    onValueChange={(value) => handleResponseChange(q.id, value)}
+                    className="flex items-center space-x-2 md:space-x-6"
+                  >
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem
+                        value="strongly-disagree"
+                        id={`q${q.id}-sd`}
+                      />
+                      <Label htmlFor={`q${q.id}-sd`}>Strongly Disagree</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="disagree" id={`q${q.id}-d`} />
+                      <Label htmlFor={`q${q.id}-d`}>Disagree</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="neutral" id={`q${q.id}-n`} />
+                      <Label htmlFor={`q${q.id}-n`}>Neutral</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="agree" id={`q${q.id}-a`} />
+                      <Label htmlFor={`q${q.id}-a`}>Agree</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem
+                        value="strongly-agree"
+                        id={`q${q.id}-sa`}
+                      />
+                      <Label htmlFor={`q${q.id}-sa`}>Strongly Agree</Label>
+                    </div>
+                  </RadioGroup>
+                )}
+                 {q.type === 'yes-no' && (
+                  <RadioGroup
+                    onValueChange={(value) => handleResponseChange(q.id, value)}
+                    className="flex items-center space-x-6"
+                  >
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="yes" id={`q${q.id}-yes`} />
+                      <Label htmlFor={`q${q.id}-yes`}>Yes</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="no" id={`q${q.id}-no`} />
+                      <Label htmlFor={`q${q.id}-no`}>No</Label>
+                    </div>
+                  </RadioGroup>
+                )}
+                {q.type === 'multiple-choice' && (
+                  <RadioGroup
+                    onValueChange={(value) => handleResponseChange(q.id, value)}
+                     className="grid grid-cols-1 sm:grid-cols-2 gap-4"
+                  >
+                    {q.options?.map((option: string) => (
+                      <div className="flex items-center space-x-2" key={option}>
+                        <RadioGroupItem value={option} id={`q${q.id}-${option}`} />
+                        <Label htmlFor={`q${q.id}-${option}`}>{option}</Label>
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="disagree" id={`q${index}-d`} />
-                        <Label htmlFor={`q${index}-d`}>Disagree</Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="neutral" id={`q${index}-n`} />
-                        <Label htmlFor={`q${index}-n`}>Neutral</Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="agree" id={`q${index}-a`} />
-                        <Label htmlFor={`q${index}-a`}>Agree</Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="strongly-agree" id={`q${index}-sa`} />
-                        <Label htmlFor={`q${index}-sa`}>Strongly Agree</Label>
-                      </div>
-                    </RadioGroup>
-                </Card>
+                    ))}
+                  </RadioGroup>
+                )}
+                 {q.type === 'short-answer' && (
+                  <Textarea
+                    id={`q${q.id}-short`}
+                    placeholder="Your answer..."
+                    onChange={(e) => handleResponseChange(q.id, e.target.value)}
+                    className="text-base"
+                  />
+                )}
+              </Card>
             ))}
 
             <div className="space-y-2">
-                <Label htmlFor="comments" className="font-medium text-base">Additional Comments (Optional)</Label>
-                <Textarea id="comments" placeholder="What did you like or dislike about this course?" className="min-h-[120px] text-base"/>
+              <Label htmlFor="comments" className="font-medium text-base">
+                Additional Comments (Optional)
+              </Label>
+              <Textarea
+                id="comments"
+                value={comments}
+                onChange={(e) => setComments(e.target.value)}
+                placeholder="What did you like or dislike about this course?"
+                className="min-h-[120px] text-base"
+              />
             </div>
-            
+
             <CardFooter className="p-0 pt-4">
-                <Button type="submit" className="w-full font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-lg py-6 shadow-lg hover:shadow-xl transition-all transform hover:scale-105">
-                    Submit Evaluation
-                    <Send className="ml-2"/>
-                </Button>
+              <Button
+                type="submit"
+                className="w-full font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-lg py-6 shadow-lg hover:shadow-xl transition-all transform hover:scale-105"
+              >
+                Submit Evaluation
+                <Send className="ml-2" />
+              </Button>
             </CardFooter>
           </form>
         </CardContent>
