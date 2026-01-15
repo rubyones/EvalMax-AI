@@ -23,6 +23,7 @@ function LoginForm({ role }: { role: "student" | "teacher" | "admin" }) {
           type="email"
           placeholder="m@example.com"
           defaultValue={`${role}@evalmax.edu`}
+          className="bg-background/80"
         />
       </div>
       <div className="space-y-2">
@@ -31,14 +32,15 @@ function LoginForm({ role }: { role: "student" | "teacher" | "admin" }) {
           id={`${role}-password`}
           type="password"
           defaultValue="password"
+          className="bg-background/80"
         />
       </div>
-      <Button asChild className="w-full font-bold bg-accent text-accent-foreground shadow-md hover:bg-accent/90 focus-visible:ring-accent">
+      <Button asChild className="w-full font-bold bg-accent text-accent-foreground shadow-lg hover:bg-accent/90 focus-visible:ring-accent transform hover:scale-105 transition-transform">
         <Link href={`/${role}`}>
           Login as {roleCapitalized}
         </Link>
       </Button>
-      <p className="text-xs text-center text-muted-foreground">
+      <p className="text-xs text-center text-muted-foreground pt-2">
         This is a demo. You can login with the pre-filled credentials.
       </p>
     </div>
@@ -47,20 +49,20 @@ function LoginForm({ role }: { role: "student" | "teacher" | "admin" }) {
 
 export default function Home() {
   return (
-    <main className="flex min-h-screen w-full items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md shadow-2xl">
+    <main className="flex min-h-screen w-full items-center justify-center bg-gradient-to-br from-background to-muted/40 p-4">
+      <Card className="w-full max-w-md shadow-2xl border-2 border-primary/10 bg-card/80 backdrop-blur-sm">
         <CardHeader className="text-center">
-          <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-primary mb-4">
-            <PenSquare className="size-8 text-primary-foreground" />
+          <div className="mx-auto flex size-20 items-center justify-center rounded-2xl bg-primary mb-4 shadow-lg">
+            <PenSquare className="size-10 text-primary-foreground" />
           </div>
-          <CardTitle className="font-headline text-4xl">EvalMax</CardTitle>
-          <CardDescription>
+          <CardTitle className="font-headline text-5xl">EvalMax</CardTitle>
+          <CardDescription className="text-base">
             The comprehensive evaluation solution.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="student" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-3 bg-muted/60">
               <TabsTrigger value="student">Student</TabsTrigger>
               <TabsTrigger value="teacher">Teacher</TabsTrigger>
               <TabsTrigger value="admin">Admin</TabsTrigger>

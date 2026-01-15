@@ -47,9 +47,9 @@ export function KeywordExtractionTool() {
   };
 
   return (
-    <Card className="h-full flex flex-col">
+    <Card className="h-full flex flex-col shadow-lg hover:shadow-xl transition-shadow">
       <CardHeader>
-        <CardTitle className="font-headline">Keyword Extraction</CardTitle>
+        <CardTitle className="font-headline text-2xl">Keyword Extraction</CardTitle>
         <CardDescription>
           Identify key topics and themes from student feedback.
         </CardDescription>
@@ -59,21 +59,21 @@ export function KeywordExtractionTool() {
           placeholder="Enter student feedback here..."
           value={feedback}
           onChange={(e) => setFeedback(e.target.value)}
-          className="h-48 resize-none"
+          className="h-48 resize-none text-base"
         />
         {isLoading && (
-          <div className="flex items-center justify-center p-8">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <p className="ml-2">Extracting...</p>
+          <div className="flex items-center justify-center p-8 space-x-2 text-muted-foreground">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            <p className="text-lg">Extracting...</p>
           </div>
         )}
         {result && (
-          <Card className="bg-secondary">
+          <Card className="bg-secondary/50 border">
              <CardContent className="p-4">
-                <h3 className="text-sm font-semibold mb-2">Extracted Themes:</h3>
+                <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Extracted Themes:</h3>
                 <div className="flex flex-wrap gap-2">
                     {result.themes.map((theme, index) => (
-                        <Badge key={index} variant="secondary" className="text-base">{theme}</Badge>
+                        <Badge key={index} variant="secondary" className="text-base font-normal bg-primary/10 text-primary border-primary/20 hover:bg-primary/20 cursor-pointer">{theme}</Badge>
                     ))}
                 </div>
              </CardContent>
@@ -81,9 +81,9 @@ export function KeywordExtractionTool() {
         )}
       </CardContent>
       <CardFooter>
-        <Button onClick={handleAnalyze} disabled={isLoading || !feedback} className="w-full font-bold bg-primary text-primary-foreground hover:bg-primary/90">
+        <Button onClick={handleAnalyze} disabled={isLoading || !feedback} className="w-full font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-lg py-6 shadow-lg hover:shadow-xl transition-all transform hover:scale-105">
           {isLoading ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
           ) : null}
           Extract Keywords
         </Button>
