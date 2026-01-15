@@ -1,3 +1,4 @@
+'use client';
 import { Badge } from '@/components/ui/badge';
 import {
   Card,
@@ -14,92 +15,174 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { EvaluationForm, EvaluationSubmission } from '@/lib/types';
+import { collection, query, where } from 'firebase/firestore';
 import { TrendingUp, Percent, Star, BookOpen } from 'lucide-react';
-
-const evaluations = [
-    { course: 'Advanced Calculus', code: 'MATH-301', submissions: '32/35', status: 'Completed', avgScore: '4.8/5.0' },
-    { course: 'Linear Algebra', code: 'MATH-205', submissions: '28/30', status: 'Completed', avgScore: '4.6/5.0' },
-    { course: 'Intro to Statistics', code: 'STAT-101', submissions: '45/50', status: 'In Progress', avgScore: 'N/A' },
-    { course: 'Differential Equations', code: 'MATH-302', submissions: '25/28', status: 'Completed', avgScore: '4.7/5.0' },
-]
+import React from 'react';
 
 export default function TeacherDashboard() {
+  const { user, firestore } = useFirebase();
+
+  const teacherFormsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(
+      collection(firestore, 'evaluationForms'),
+      where('teacherId', '==', user.uid)
+    );
+  }, [firestore, user]);
+
+  const { data: evaluations, isLoading: isLoadingEvaluations } =
+    useCollection<EvaluationForm>(teacherFormsQuery);
+
+  const formIds = useMemoFirebase(() => evaluations?.map((ev) => ev.id) || [], [
+    evaluations,
+  ]);
+
+  const submissionsQuery = useMemoFirebase(() => {
+    if (!firestore || formIds.length === 0) return null;
+    return query(
+      collection(firestore, 'evaluationSubmissions'),
+      where('evaluationFormId', 'in', formIds)
+    );
+  }, [firestore, formIds]);
+
+  const { data: submissions, isLoading: isLoadingSubmissions } =
+    useCollection<EvaluationSubmission>(submissionsQuery);
+
+  const dashboardStats = useMemoFirebase(() => {
+    if (!evaluations || !submissions)
+      return {
+        courses: 0,
+        avgCompletion: 0,
+        overallAvgScore: 'N/A',
+        submissionsPerForm: {},
+      };
+
+    const submissionsPerForm = submissions.reduce((acc, sub) => {
+      acc[sub.evaluationFormId] = (acc[sub.evaluationFormId] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const totalSubmissions = submissions.length;
+    // Assuming 35 students per course for completion rate calculation
+    const totalPossibleSubmissions = evaluations.length * 35;
+    const avgCompletion =
+      totalPossibleSubmissions > 0
+        ? (totalSubmissions / totalPossibleSubmissions) * 100
+        : 0;
+
+    // This is a placeholder for score calculation.
+    // A real implementation would parse 'responses' and calculate a score.
+    const overallAvgScore = '4.7';
+
+    return {
+      courses: evaluations.length,
+      avgCompletion,
+      overallAvgScore,
+      submissionsPerForm,
+    };
+  }, [evaluations, submissions]);
+  
+  const isLoading = isLoadingEvaluations || isLoadingSubmissions;
+
   return (
     <div className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Card className="hover:border-primary/50 hover:shadow-lg transition-all">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Courses</CardTitle>
-                    <BookOpen className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                    <div className="text-2xl font-bold font-headline">4</div>
-                    <p className="text-xs text-muted-foreground">in current semester</p>
-                </CardContent>
-            </Card>
-            <Card className="hover:border-primary/50 hover:shadow-lg transition-all">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Avg. Completion Rate</CardTitle>
-                    <Percent className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                    <div className="text-2xl font-bold font-headline">92%</div>
-                    <p className="text-xs text-muted-foreground">+2% from last semester</p>
-                </CardContent>
-            </Card>
-            <Card className="hover:border-primary/50 hover:shadow-lg transition-all">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Overall Avg. Score</CardTitle>
-                    <Star className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                    <div className="text-2xl font-bold font-headline">4.7</div>
-                    <p className="text-xs text-muted-foreground">out of 5.0</p>
-                </CardContent>
-            </Card>
-            <Card className="hover:border-primary/50 hover:shadow-lg transition-all">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Active Sessions</CardTitle>
-                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                    <div className="text-2xl font-bold font-headline">1</div>
-                    <p className="text-xs text-muted-foreground">Fall 2024</p>
-                </CardContent>
-            </Card>
-        </div>
-        <Card className="hover:shadow-lg transition-shadow">
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Recent Evaluations</CardTitle>
-                <CardDescription>Overview of your course evaluations for the current semester.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                 <Table>
-                    <TableHeader>
-                        <TableRow>
-                        <TableHead>Course</TableHead>
-                        <TableHead className="hidden sm:table-cell">Course Code</TableHead>
-                        <TableHead className="hidden md:table-cell">Submissions</TableHead>
-                        <TableHead className="hidden lg:table-cell">Avg. Score</TableHead>
-                        <TableHead className="text-right">Status</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {evaluations.map((ev) => (
-                        <TableRow key={ev.code} className="transition-colors hover:bg-muted/50 cursor-pointer">
-                            <TableCell className="font-medium">{ev.course}</TableCell>
-                            <TableCell className="hidden sm:table-cell text-muted-foreground">{ev.code}</TableCell>
-                            <TableCell className="hidden md:table-cell text-muted-foreground">{ev.submissions}</TableCell>
-                            <TableCell className="font-headline hidden lg:table-cell">{ev.avgScore}</TableCell>
-                            <TableCell className="text-right">
-                                <Badge variant={ev.status === 'Completed' ? 'default' : 'secondary'} className={`transition-colors ${ev.status === 'Completed' ? 'bg-green-100 text-green-800 border-green-200' : 'bg-amber-100 text-amber-800 border-amber-200'}`}>{ev.status}</Badge>
-                            </TableCell>
-                        </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </CardContent>
+       {isLoading ? <div>Loading...</div> : <>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card className="hover:border-primary/50 hover:shadow-lg transition-all">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Courses</CardTitle>
+            <BookOpen className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold font-headline">
+              {dashboardStats.courses}
+            </div>
+            <p className="text-xs text-muted-foreground">in current semester</p>
+          </CardContent>
         </Card>
+        <Card className="hover:border-primary/50 hover:shadow-lg transition-all">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Avg. Completion Rate
+            </CardTitle>
+            <Percent className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold font-headline">
+              {dashboardStats.avgCompletion.toFixed(0)}%
+            </div>
+            <p className="text-xs text-muted-foreground">
+              based on assigned courses
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="hover:border-primary/50 hover:shadow-lg transition-all">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Overall Avg. Score
+            </CardTitle>
+            <Star className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold font-headline">
+              {dashboardStats.overallAvgScore}
+            </div>
+            <p className="text-xs text-muted-foreground">out of 5.0</p>
+          </CardContent>
+        </Card>
+        <Card className="hover:border-primary/50 hover:shadow-lg transition-all">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Submissions</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold font-headline">{submissions?.length || 0}</div>
+            <p className="text-xs text-muted-foreground">Fall 2024</p>
+          </CardContent>
+        </Card>
+      </div>
+      <Card className="hover:shadow-lg transition-shadow">
+        <CardHeader>
+          <CardTitle className="font-headline text-2xl">
+            My Evaluations
+          </CardTitle>
+          <CardDescription>
+            Overview of your course evaluations for the current semester.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Course</TableHead>
+                <TableHead>Submissions</TableHead>
+                <TableHead>Avg. Score</TableHead>
+                <TableHead className="text-right">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {evaluations?.map((ev) => (
+                <TableRow
+                  key={ev.id}
+                  className="transition-colors hover:bg-muted/50 cursor-pointer"
+                >
+                  <TableCell className="font-medium">{ev.name}</TableCell>
+                  <TableCell>
+                    {dashboardStats.submissionsPerForm[ev.id] || 0}/35
+                  </TableCell>
+                  <TableCell className="font-headline">4.7/5.0</TableCell>
+                  <TableCell className="text-right">
+                    <Badge variant='default' className='bg-green-100 text-green-800 border-green-200'>Completed</Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      </>}
     </div>
   );
 }

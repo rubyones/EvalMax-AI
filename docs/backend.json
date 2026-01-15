@@ -26,6 +26,28 @@
         "studentId"
       ]
     },
+    "Teacher": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Teacher",
+        "type": "object",
+        "description": "Represents a teacher in the system.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier for the teacher (usually UID from Firebase Auth)."
+          },
+          "name": {
+            "type": "string",
+            "description": "The teacher's full name."
+          },
+          "email": {
+            "type": "string",
+            "description": "The teacher's email address.",
+            "format": "email"
+          }
+        },
+        "required": ["id", "name", "email"]
+      },
     "EvaluationForm": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "EvaluationForm",
@@ -50,13 +72,18 @@
           "items": {
             "type": "string"
           }
+        },
+        "teacherId": {
+            "type": "string",
+            "description": "Reference to the Teacher who owns this form."
         }
       },
       "required": [
         "id",
         "name",
         "description",
-        "questionIds"
+        "questionIds",
+        "teacherId"
       ]
     },
     "EvaluationSubmission": {
@@ -88,6 +115,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "teacherName": {
+            "type": "string",
+            "description": "Denormalized teacher name for display purposes."
         }
       },
       "required": [
@@ -151,6 +182,22 @@
             {
               "name": "studentId",
               "description": "The unique identifier for the student."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/teachers/{teacherId}",
+        "definition": {
+          "entityName": "Teacher",
+          "schema": {
+            "$ref": "#/backend/entities/Teacher"
+          },
+          "description": "Stores teacher profile information.",
+          "params": [
+            {
+              "name": "teacherId",
+              "description": "The unique identifier for the teacher."
             }
           ]
         }

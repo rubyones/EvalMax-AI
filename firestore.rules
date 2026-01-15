@@ -74,18 +74,33 @@ service cloud.firestore {
       allow update: if isExistingOwner(studentId) && request.resource.data.id == resource.data.id;
       allow delete: if isExistingOwner(studentId);
     }
+    
+    /**
+     * @description Controls access to teacher profiles. Teachers can manage their own profile.
+     * @path /teachers/{teacherId}
+     * @allow (get, list) Any authenticated user can read teacher profiles.
+     * @allow (create, update, delete) A teacher can manage their own profile.
+     */
+     match /teachers/{teacherId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isOwner(teacherId) && request.resource.data.id == teacherId;
+      allow update: if isExistingOwner(teacherId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(teacherId);
+     }
 
     /**
      * @description Controls access to evaluation forms, which are public to students.
      * @path /evaluationForms/{evaluationFormId}
      * @allow (get, list) Any authenticated student can read evaluation forms. `auth.uid: 'any_student_id', path: '/evaluationForms/form_123'`
      * @deny (create, update, delete) Students are not allowed to modify forms. `auth.uid: 'any_student_id', path: '/evaluationForms/form_123'`
-     * @principle Provides public read access for signed-in users while strictly prohibiting writes.
+     * @principle Provides public read access for signed-in users while strictly prohibiting writes for non-admins.
      */
     match /evaluationForms/{evaluationFormId} {
       allow get: if isSignedIn();
       allow list: if isSignedIn();
-      allow create: if false;
+      // Admin/teacher write rules would go here. For now, they are read-only for students.
+      allow create: if false; 
       allow update: if false;
       allow delete: if false;
     }
@@ -110,13 +125,14 @@ service cloud.firestore {
      * @path /evaluationSubmissions/{evaluationSubmissionId}
      * @allow (create) A student can create a submission for themselves. `auth.uid: 'student_abc'`, data: `{ studentId: 'student_abc' }`
      * @allow (get) A student can read their own submission to check completion status. `auth.uid: 'student_abc', path: '/evaluationSubmissions/sub_xyz'` (where `sub_xyz` has `studentId: 'student_abc'`)
+     * @allow (list) A teacher can list submissions for their forms.
      * @deny (create) A student cannot create a submission on behalf of another student. `auth.uid: 'student_xyz'`, data: `{ studentId: 'student_abc' }`
      * @deny (update, delete) Submissions are immutable and cannot be changed or deleted.
      * @principle Enforces document ownership for creation and reads, while ensuring submissions are immutable.
      */
     match /evaluationSubmissions/{evaluationSubmissionId} {
-      allow get: if resource != null && isOwner(resource.data.studentId);
-      allow list: if isSignedIn(); // Allows clients to query for their own submissions, but get rule protects content.
+      allow get: if resource != null && (isOwner(resource.data.studentId) || isOwner(get(/databases/$(database)/documents/evaluationForms/$(resource.data.evaluationFormId)).data.teacherId));
+      allow list: if isSignedIn(); // Further refined by queries in the app code
       allow create: if isOwner(request.resource.data.studentId);
       allow update: if false;
       allow delete: if false;

@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useState } from 'react';
 import { useCollection } from '@/firebase';
+import { Teacher } from '@/lib/types';
 
 export default function EvaluationPage({ params }: { params: { id: string } }) {
   const router = useRouter();
@@ -35,6 +36,12 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
     [firestore, params.id]
   );
   const { data: evaluationForm, isLoading: isLoadingForm } = useDoc(formRef);
+
+  const teacherRef = useMemoFirebase(() => {
+    if (!firestore || !evaluationForm?.teacherId) return null;
+    return doc(firestore, 'teachers', evaluationForm.teacherId);
+  }, [firestore, evaluationForm]);
+  const { data: teacher } = useDoc<Teacher>(teacherRef);
 
   const questionsQuery = useMemoFirebase(() => {
     if (!firestore || !evaluationForm?.questionIds) return null;
@@ -55,10 +62,10 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
       studentId: user.uid,
       evaluationFormId: params.id,
       submissionDate: new Date().toISOString(),
-      responses: questions?.map(
-        (q) => responses[q.id] || 'Not Answered'
-      ) || [],
+      responses:
+        questions?.map((q) => responses[q.id] || 'Not Answered') || [],
       comments: comments,
+      teacherName: teacher?.name || 'N/A',
     };
 
     const submissionsCol = collection(firestore, 'evaluationSubmissions');
@@ -130,7 +137,7 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
                     </div>
                   </RadioGroup>
                 )}
-                 {q.type === 'yes-no' && (
+                {q.type === 'yes-no' && (
                   <RadioGroup
                     onValueChange={(value) => handleResponseChange(q.id, value)}
                     className="flex items-center space-x-6"
@@ -148,21 +155,26 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
                 {q.type === 'multiple-choice' && (
                   <RadioGroup
                     onValueChange={(value) => handleResponseChange(q.id, value)}
-                     className="grid grid-cols-1 sm:grid-cols-2 gap-4"
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-4"
                   >
                     {q.options?.map((option: string) => (
                       <div className="flex items-center space-x-2" key={option}>
-                        <RadioGroupItem value={option} id={`q${q.id}-${option}`} />
+                        <RadioGroupItem
+                          value={option}
+                          id={`q${q.id}-${option}`}
+                        />
                         <Label htmlFor={`q${q.id}-${option}`}>{option}</Label>
                       </div>
                     ))}
                   </RadioGroup>
                 )}
-                 {q.type === 'short-answer' && (
+                {q.type === 'short-answer' && (
                   <Textarea
                     id={`q${q.id}-short`}
                     placeholder="Your answer..."
-                    onChange={(e) => handleResponseChange(q.id, e.target.value)}
+                    onChange={(e) =>
+                      handleResponseChange(q.id, e.target.value)
+                    }
                     className="text-base"
                   />
                 )}

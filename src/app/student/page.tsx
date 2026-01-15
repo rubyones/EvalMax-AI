@@ -20,6 +20,8 @@ import { ArrowRight, Star, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
+import React from 'react';
+import { Teacher } from '@/lib/types';
 
 export default function StudentDashboard() {
   const { user, firestore } = useFirebase();
@@ -37,10 +39,24 @@ export default function StudentDashboard() {
     );
   }, [firestore, user]);
 
+  const teachersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'teachers');
+  }, [firestore]);
+
   const { data: evaluations, isLoading: isLoadingEvaluations } =
     useCollection(evaluationsQuery);
   const { data: submissions, isLoading: isLoadingSubmissions } =
     useCollection(submissionsQuery);
+  const { data: teachers, isLoading: isLoadingTeachers } = useCollection<Teacher>(teachersQuery);
+
+  const teacherMap = useMemoFirebase(() => {
+    if (!teachers) return {};
+    return teachers.reduce((acc, teacher) => {
+      acc[teacher.id] = teacher.name;
+      return acc;
+    }, {} as Record<string, string>);
+  }, [teachers]);
 
   const mergedEvaluations = useMemoFirebase(() => {
     if (!evaluations || !submissions) return [];
@@ -51,16 +67,17 @@ export default function StudentDashboard() {
       return {
         ...ev,
         status: submission ? 'Completed' : 'Not Started',
+        teacherName: teacherMap[ev.teacherId] || 'N/A',
       };
     });
-  }, [evaluations, submissions]);
+  }, [evaluations, submissions, teacherMap]);
 
   const pendingEvaluationsCount =
     mergedEvaluations?.filter((e) => e.status === 'Not Started').length || 0;
   const completedEvaluationsCount =
     (mergedEvaluations?.length || 0) - pendingEvaluationsCount;
 
-  const isLoading = isLoadingEvaluations || isLoadingSubmissions;
+  const isLoading = isLoadingEvaluations || isLoadingSubmissions || isLoadingTeachers;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 lg:gap-6 space-y-6 lg:space-y-0">
@@ -80,9 +97,7 @@ export default function StudentDashboard() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Course</TableHead>
-                    <TableHead className="hidden md:table-cell">
-                      Description
-                    </TableHead>
+                    <TableHead>Teacher</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
@@ -94,8 +109,8 @@ export default function StudentDashboard() {
                       className="group transition-colors hover:bg-muted/50"
                     >
                       <TableCell className="font-medium">{ev.name}</TableCell>
-                      <TableCell className="hidden md:table-cell text-muted-foreground">
-                        {ev.description}
+                      <TableCell className="text-muted-foreground">
+                        {ev.teacherName}
                       </TableCell>
                       <TableCell>
                         <Badge

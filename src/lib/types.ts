@@ -18,6 +18,7 @@ export interface EvaluationForm {
     name: string;
     description: string;
     questionIds: string[];
+    teacherId: string;
 }
 
 export interface Question {
@@ -34,4 +35,11 @@ export interface EvaluationSubmission {
     submissionDate: string;
     responses: string[];
     comments?: string;
+    teacherName?: string;
+}
+
+export interface Teacher {
+    id: string;
+    name: string;
+    email: string;
 }
