@@ -61,9 +61,6 @@ function LoginForm({ role }: { role: 'student' | 'teacher' | 'admin' }) {
       >
         Login as {roleCapitalized}
       </Button>
-      <p className="text-xs text-center text-muted-foreground pt-2">
-        This is a demo. You can login with the pre-filled credentials.
-      </p>
     </div>
   );
 }
