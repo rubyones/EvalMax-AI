@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/sidebar';
 import { PenSquare } from 'lucide-react';
 import { UserNav } from './user-nav';
-import { Separator } from './ui/separator';
+import { Button } from './ui/button';
 
 export function DashboardPage({
   user,
@@ -59,14 +59,37 @@ export function DashboardPage({
           <SidebarFooter />
         </Sidebar>
         <SidebarInset>
-          <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
-            <SidebarTrigger className="md:hidden" />
-            <div className="flex-1">
-              <h1 className="font-headline text-xl font-semibold">{title}</h1>
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-card px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
+            <SidebarTrigger className="sm:hidden" />
+            
+            <div className="flex items-center gap-2">
+              <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <PenSquare className="size-5" />
+              </div>
+              <span className="font-headline text-lg font-bold hidden md:inline-block">EvalMax</span>
             </div>
-            <UserNav user={user} />
+
+            <nav className="hidden items-center gap-4 text-sm font-medium md:flex md:flex-1 md:justify-center">
+              {navItems.map((item) => (
+                 <Button key={item.label} variant="ghost" asChild className="text-muted-foreground transition-colors hover:text-foreground">
+                    <Link href={item.href}>
+                      <item.icon className="h-5 w-5" />
+                      <span className="ml-2">{item.label}</span>
+                    </Link>
+                 </Button>
+              ))}
+            </nav>
+
+            <div className="ml-auto flex items-center gap-2">
+              <UserNav user={user} />
+            </div>
           </header>
-          <main className="flex-1 p-4 lg:p-6">{children}</main>
+          <main className="flex-1 p-4 lg:p-6">
+            <div className="border-b pb-4 mb-4">
+              <h1 className="font-headline text-2xl font-semibold">{title}</h1>
+            </div>
+            {children}
+          </main>
         </SidebarInset>
       </div>
     </SidebarProvider>
