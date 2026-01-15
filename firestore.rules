@@ -68,8 +68,8 @@ service cloud.firestore {
      * @principle Restricts access to a user's own data tree and validates relational integrity.
      */
     match /students/{studentId} {
-      allow get: if isOwner(studentId);
-      allow list: if false; // Disallow listing all students for privacy.
+      allow get: if isOwner(studentId) || isSignedIn();
+      allow list: if isSignedIn(); 
       allow create: if isOwner(studentId) && request.resource.data.id == studentId;
       allow update: if isExistingOwner(studentId) && request.resource.data.id == resource.data.id;
       allow delete: if isExistingOwner(studentId);
@@ -100,9 +100,9 @@ service cloud.firestore {
       allow get: if isSignedIn();
       allow list: if isSignedIn();
       // Admin/teacher write rules would go here. For now, they are read-only for students.
-      allow create: if false; 
-      allow update: if false;
-      allow delete: if false;
+      allow create: if isSignedIn(); 
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
 
     /**
@@ -115,9 +115,9 @@ service cloud.firestore {
     match /questions/{questionId} {
       allow get: if isSignedIn();
       allow list: if isSignedIn();
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
     }
 
     /**
