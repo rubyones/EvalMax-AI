@@ -18,17 +18,25 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { ArrowRight, Star, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
-import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { useCollection, useFirebase, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, query, where, doc } from 'firebase/firestore';
 import React from 'react';
-import { Teacher } from '@/lib/types';
+import { Teacher, EvaluationForm, EvaluationSubmission, Student } from '@/lib/types';
+import { format } from 'date-fns';
 
 export default function StudentDashboard() {
   const { user, firestore } = useFirebase();
 
+  const studentRef = useMemoFirebase(() => {
+      if(!firestore || !user) return null;
+      return doc(firestore, 'students', user.uid);
+  }, [firestore, user]);
+  const { data: student } = useDoc<Student>(studentRef);
+
   const evaluationsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'evaluationForms');
+    // For simplicity, we fetch all active forms. A real-world app might filter by student enrollment.
+    return query(collection(firestore, 'evaluationForms'), where('status', '==', 'Active'));
   }, [firestore]);
 
   const submissionsQuery = useMemoFirebase(() => {
@@ -45,35 +53,36 @@ export default function StudentDashboard() {
   }, [firestore]);
 
   const { data: evaluations, isLoading: isLoadingEvaluations } =
-    useCollection(evaluationsQuery);
+    useCollection<EvaluationForm>(evaluationsQuery);
   const { data: submissions, isLoading: isLoadingSubmissions } =
-    useCollection(submissionsQuery);
+    useCollection<EvaluationSubmission>(submissionsQuery);
   const { data: teachers, isLoading: isLoadingTeachers } = useCollection<Teacher>(teachersQuery);
 
   const teacherMap = useMemoFirebase(() => {
     if (!teachers) return {};
     return teachers.reduce((acc, teacher) => {
-      acc[teacher.id] = teacher.name;
+      acc[teacher.id] = `${teacher.firstName} ${teacher.lastName}`;
       return acc;
     }, {} as Record<string, string>);
   }, [teachers]);
 
   const mergedEvaluations = useMemoFirebase(() => {
-    if (!evaluations || !submissions) return [];
+    if (!evaluations) return [];
     return evaluations.map((ev) => {
-      const submission = submissions.find(
+      const submission = submissions?.find(
         (s) => s.evaluationFormId === ev.id
       );
       return {
         ...ev,
-        status: submission ? 'Completed' : 'Not Started',
+        status: submission ? 'Completed' : 'Not Completed',
         teacherName: teacherMap[ev.teacherId] || 'N/A',
+        submittedOn: submission ? format(new Date(submission.submittedAt), 'yyyy-MM-dd') : null,
       };
     });
   }, [evaluations, submissions, teacherMap]);
 
   const pendingEvaluationsCount =
-    mergedEvaluations?.filter((e) => e.status === 'Not Started').length || 0;
+    mergedEvaluations?.filter((e) => e.status === 'Not Completed').length || 0;
   const completedEvaluationsCount =
     (mergedEvaluations?.length || 0) - pendingEvaluationsCount;
 
@@ -87,18 +96,19 @@ export default function StudentDashboard() {
             <CardTitle className="font-headline text-2xl">
               Available Evaluations
             </CardTitle>
-            <CardDescription>Fall 2024 Semester</CardDescription>
+            <CardDescription>Midterm Evaluations - {new Date().getFullYear()}</CardDescription>
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <div>Loading...</div>
+              <div>Loading evaluations...</div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Course</TableHead>
+                    <TableHead>Subject</TableHead>
                     <TableHead>Teacher</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Due Date</TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -108,7 +118,7 @@ export default function StudentDashboard() {
                       key={ev.id}
                       className="group transition-colors hover:bg-muted/50"
                     >
-                      <TableCell className="font-medium">{ev.name}</TableCell>
+                      <TableCell className="font-medium">{ev.subject}</TableCell>
                       <TableCell className="text-muted-foreground">
                         {ev.teacherName}
                       </TableCell>
@@ -126,8 +136,11 @@ export default function StudentDashboard() {
                           {ev.status}
                         </Badge>
                       </TableCell>
+                       <TableCell className="text-muted-foreground">
+                        {ev.dueDate}
+                      </TableCell>
                       <TableCell className="text-right">
-                        {ev.status === 'Not Started' && (
+                        {ev.status === 'Not Completed' && (
                           <Button
                             asChild
                             className="font-bold bg-accent text-accent-foreground shadow-md hover:bg-accent/90 transition-transform transform group-hover:scale-105"
@@ -150,7 +163,7 @@ export default function StudentDashboard() {
         <Card className="bg-gradient-to-br from-primary/90 to-primary text-primary-foreground shadow-lg">
           <CardHeader>
             <CardTitle className="font-headline text-3xl">
-              Welcome back, {user?.displayName?.split(' ')[0] || 'Student'}!
+              Welcome back, {student?.firstName || 'Student'}!
             </CardTitle>
             <CardDescription className="text-primary-foreground/80">
               Here's a summary of your evaluations.
@@ -195,3 +208,5 @@ export default function StudentDashboard() {
     </div>
   );
 }
+
+    

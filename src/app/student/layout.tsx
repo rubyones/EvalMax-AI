@@ -1,8 +1,10 @@
 'use client';
 import { DashboardPage } from '@/components/dashboard-page';
-import type { NavItem } from '@/lib/types';
+import type { NavItem, Student } from '@/lib/types';
 import { LayoutDashboard, PencilRuler, Settings } from 'lucide-react';
-import { useFirebase } from '@/firebase';
+import { useFirebase, useDoc, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import React from 'react';
 
 const studentNavItems: NavItem[] = [
   { label: 'Dashboard', href: '/student', icon: LayoutDashboard },
@@ -15,14 +17,21 @@ export default function StudentLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, isUserLoading } = useFirebase();
+  const { user, isUserLoading, firestore } = useFirebase();
 
-  if (isUserLoading) {
+  const studentRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'students', user.uid);
+  }, [firestore, user]);
+
+  const { data: student, isLoading: isStudentLoading } = useDoc<Student>(studentRef);
+
+  if (isUserLoading || isStudentLoading) {
     return <div>Loading...</div>;
   }
 
   const userProfile = {
-    name: user?.displayName || 'Student',
+    name: student ? `${student.firstName} ${student.lastName}` : user?.displayName || 'Student',
     email: user?.email || '',
     avatarUrl: user?.photoURL || '',
     role: 'student' as const,
@@ -38,3 +47,5 @@ export default function StudentLayout({
     </DashboardPage>
   );
 }
+
+    

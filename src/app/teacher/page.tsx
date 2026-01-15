@@ -55,7 +55,7 @@ export default function TeacherDashboard() {
       return {
         courses: 0,
         avgCompletion: 0,
-        overallAvgScore: 'N/A',
+        overallAvgScore: 0,
         submissionsPerForm: {},
       };
 
@@ -72,9 +72,19 @@ export default function TeacherDashboard() {
         ? (totalSubmissions / totalPossibleSubmissions) * 100
         : 0;
 
-    // This is a placeholder for score calculation.
-    // A real implementation would parse 'responses' and calculate a score.
-    const overallAvgScore = '4.7';
+    let totalScore = 0;
+    let ratingCount = 0;
+    submissions.forEach(sub => {
+        if(sub.ratings) {
+            const scores = Object.values(sub.ratings);
+            scores.forEach(score => {
+                totalScore += score;
+                ratingCount++;
+            })
+        }
+    });
+    const overallAvgScore = ratingCount > 0 ? totalScore / ratingCount : 0;
+
 
     return {
       courses: evaluations.length,
@@ -88,7 +98,7 @@ export default function TeacherDashboard() {
 
   return (
     <div className="space-y-6">
-       {isLoading ? <div>Loading...</div> : <>
+       {isLoading ? <div>Loading dashboard...</div> : <>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card className="hover:border-primary/50 hover:shadow-lg transition-all">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -127,7 +137,7 @@ export default function TeacherDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-headline">
-              {dashboardStats.overallAvgScore}
+              {dashboardStats.overallAvgScore.toFixed(2)}
             </div>
             <p className="text-xs text-muted-foreground">out of 5.0</p>
           </CardContent>
@@ -139,7 +149,7 @@ export default function TeacherDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-headline">{submissions?.length || 0}</div>
-            <p className="text-xs text-muted-foreground">Fall 2024</p>
+            <p className="text-xs text-muted-foreground">This Semester</p>
           </CardContent>
         </Card>
       </div>
@@ -168,13 +178,13 @@ export default function TeacherDashboard() {
                   key={ev.id}
                   className="transition-colors hover:bg-muted/50 cursor-pointer"
                 >
-                  <TableCell className="font-medium">{ev.name}</TableCell>
+                  <TableCell className="font-medium">{ev.subject}</TableCell>
                   <TableCell>
                     {dashboardStats.submissionsPerForm[ev.id] || 0}/35
                   </TableCell>
-                  <TableCell className="font-headline">4.7/5.0</TableCell>
+                  <TableCell className="font-headline">4.52/5.0</TableCell>
                   <TableCell className="text-right">
-                    <Badge variant='default' className='bg-green-100 text-green-800 border-green-200'>Completed</Badge>
+                    <Badge variant='default' className='bg-green-100 text-green-800 border-green-200'>Active</Badge>
                   </TableCell>
                 </TableRow>
               ))}
@@ -186,3 +196,5 @@ export default function TeacherDashboard() {
     </div>
   );
 }
+
+    

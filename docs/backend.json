@@ -17,13 +17,35 @@
         },
         "studentId": {
           "type": "string",
-          "description": "The student's ID."
+          "description": "The student's ID number."
+        },
+        "firstName": {
+            "type": "string",
+            "description": "The student's first name."
+        },
+        "lastName": {
+            "type": "string",
+            "description": "The student's last name."
+        },
+        "course": {
+            "type": "string",
+            "description": "The student's course (e.g., BSIT)."
+        },
+        "yearLevel": {
+            "type": "number",
+            "description": "The student's year level."
+        },
+        "section": {
+            "type": "string",
+            "description": "The student's section."
         }
       },
       "required": [
         "id",
         "email",
-        "studentId"
+        "studentId",
+        "firstName",
+        "lastName"
       ]
     },
     "Teacher": {
@@ -36,17 +58,32 @@
             "type": "string",
             "description": "Unique identifier for the teacher (usually UID from Firebase Auth)."
           },
-          "name": {
+          "firstName": {
             "type": "string",
-            "description": "The teacher's full name."
+            "description": "The teacher's first name."
+          },
+          "lastName": {
+            "type": "string",
+            "description": "The teacher's last name."
           },
           "email": {
             "type": "string",
             "description": "The teacher's email address.",
             "format": "email"
+          },
+          "department": {
+            "type": "string",
+            "description": "The department the teacher belongs to."
+          },
+          "subjects": {
+              "type": "array",
+              "items": {
+                  "type": "string"
+              },
+              "description": "An array of subjects the teacher handles."
           }
         },
-        "required": ["id", "name", "email"]
+        "required": ["id", "firstName", "lastName", "email", "department"]
       },
     "EvaluationForm": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -58,9 +95,9 @@
           "type": "string",
           "description": "Unique identifier for the evaluation form."
         },
-        "name": {
+        "subject": {
           "type": "string",
-          "description": "The name of the evaluation form."
+          "description": "The subject/course name for the evaluation."
         },
         "description": {
           "type": "string",
@@ -76,14 +113,24 @@
         "teacherId": {
             "type": "string",
             "description": "Reference to the Teacher who owns this form."
+        },
+        "status": {
+            "type": "string",
+            "enum": ["Active", "Archived"],
+            "description": "The status of the evaluation form."
+        },
+        "dueDate": {
+            "type": "string",
+            "format": "date",
+            "description": "The due date for the evaluation."
         }
       },
       "required": [
         "id",
-        "name",
-        "description",
-        "questionIds",
-        "teacherId"
+        "subject",
+        "teacherId",
+        "status",
+        "dueDate"
       ]
     },
     "EvaluationSubmission": {
@@ -104,29 +151,43 @@
           "type": "string",
           "description": "Reference to EvaluationForm. (Relationship: EvaluationForm 1:N EvaluationSubmission)"
         },
-        "submissionDate": {
+        "teacherId": {
+            "type": "string",
+            "description": "Reference to the Teacher being evaluated."
+        },
+        "submittedAt": {
           "type": "string",
           "description": "The date and time the evaluation was submitted.",
           "format": "date-time"
         },
-        "responses": {
-          "type": "array",
-          "description": "An array of responses to the questions in the evaluation form. Each element is an object that represents an answer to one question.",
-          "items": {
-            "type": "string"
+        "ratings": {
+          "type": "object",
+          "description": "An object containing rating scores for different categories.",
+          "properties": {
+              "teachingEffectiveness": {"type": "number"},
+              "communication": {"type": "number"},
+              "classroomManagement": {"type": "number"},
+              "support": {"type": "number"},
+              "professionalism": {"type": "number"}
           }
         },
-        "teacherName": {
+        "comments": {
             "type": "string",
-            "description": "Denormalized teacher name for display purposes."
+            "description": "Qualitative feedback from the student."
+        },
+        "sentiment": {
+            "type": "string",
+            "enum": ["Positive", "Neutral", "Negative"],
+            "description": "AI-analyzed sentiment of the comments."
         }
       },
       "required": [
         "id",
         "studentId",
         "evaluationFormId",
-        "submissionDate",
-        "responses"
+        "teacherId",
+        "submittedAt",
+        "ratings"
       ]
     },
     "Question": {
@@ -145,20 +206,18 @@
         },
         "type": {
           "type": "string",
-          "description": "The type of question (e.g., Likert scale, Yes/No, short-answer, multiple-choice)."
+          "description": "The type of question (e.g., Likert, YesNo, ShortAnswer)."
         },
-        "options": {
-          "type": "array",
-          "description": "The multiple choice answers for a multiple choice question.",
-          "items": {
-            "type": "string"
-          }
+        "category": {
+            "type": "string",
+            "description": "The category the question belongs to (e.g., Teaching Effectiveness)."
         }
       },
       "required": [
         "id",
         "text",
-        "type"
+        "type",
+        "category"
       ]
     }
   },
@@ -209,7 +268,7 @@
           "schema": {
             "$ref": "#/backend/entities/EvaluationForm"
           },
-          "description": "Stores the definitions of evaluation forms, including questions. Includes the 'name' field which is denormalized into evaluationSubmissions for authorization independence.",
+          "description": "Stores the definitions of evaluation forms, including questions. Includes the 'subject' field which is denormalized into evaluationSubmissions for authorization independence.",
           "params": [
             {
               "name": "evaluationFormId",
@@ -254,3 +313,5 @@
     "reasoning": "The Firestore structure is designed to prioritize data privacy, anonymity, and scalability while adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Queries Are Not Filters). The student's identity is maintained solely for authentication purposes and never stored with evaluation submissions to ensure anonymity. The use of subcollections enforces a clear ownership model and allows for efficient querying within the scope of specific entities (students, evaluation forms). The denormalization of relevant data, such as evaluation form names within student submissions, eliminates the need for complex `get()` calls in security rules, ensuring Authorization Independence. The structure supports the required QAPs by using segregation, where evaluation submissions are stored separately and anonymously, and by using path-based ownership, making it easier to secure list operations based on student ID."
   }
 }
+
+    

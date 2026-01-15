@@ -83,11 +83,13 @@ export default function AdminDashboard() {
     });
 
     submissions.forEach((sub) => {
-      const subDate = new Date(sub.submissionDate);
-      const monthStr = format(subDate, 'MMMM');
-      const monthData = monthlySubmissions.find((m) => m.month === monthStr);
-      if (monthData) {
-        monthData.submissions++;
+      if (sub.submittedAt) {
+        const subDate = new Date(sub.submittedAt);
+        const monthStr = format(subDate, 'MMMM');
+        const monthData = monthlySubmissions.find((m) => m.month === monthStr);
+        if (monthData) {
+          monthData.submissions++;
+        }
       }
     });
 
@@ -103,94 +105,102 @@ export default function AdminDashboard() {
       // --- USER IDs (must match auth users if you want to test dashboards) ---
       const teacherId = 'T8iXv2i8gOfw1gG3Y4jK5kC9lGh1'; // Corresponds to teacher@evalmax.edu
       const studentId = 'eY2kP5nC8vA3rB6tG9sV1wX4iFh2'; // Corresponds to student@evalmax.edu
+      const teacher2Id = 'TCH-001';
 
-      // --- 1. Seed Teacher ---
+      // --- 1. Seed Teachers ---
       const teacherRef = doc(firestore, 'teachers', teacherId);
       batch.set(teacherRef, {
         id: teacherId,
-        name: 'Mr. David Chen',
-        email: 'teacher@evalmax.edu',
+        teacherID: "TCH-006",
+        firstName: "Kenneth",
+        lastName: "Mendoza",
+        email: "teacher@evalmax.edu",
+        department: "Information Technology Department",
+        subjects: ["DBMS", "SIA"]
+      });
+
+      const teacher2Ref = doc(firestore, 'teachers', teacher2Id);
+      batch.set(teacher2Ref, {
+        id: teacher2Id,
+        teacherID: "TCH-001",
+        firstName: "Maricel",
+        lastName: "Navarro",
+        email: "maricel.navarro@jmcf.edu",
+        department: "IT Department",
+        subjects: ["Web Systems and Technologies"]
       });
       
       // --- 2. Seed Student ---
       const studentRef = doc(firestore, 'students', studentId);
       batch.set(studentRef, {
         id: studentId,
-        email: 'student@evalmax.edu',
-        studentId: 'S12345678',
+        studentId: "2024-00123",
+        firstName: "Liam Joseph",
+        lastName: "Alvarez",
+        email: "student@evalmax.edu",
+        course: "BSIT",
+        yearLevel: 2,
+        section: "BSIT 2A"
       });
 
       // --- 3. Seed Questions ---
-      const q1Ref = doc(firestore, 'questions', 'q1_intro_cs');
-      const q2Ref = doc(firestore, 'questions', 'q2_intro_cs');
-      const q3Ref = doc(firestore, 'questions', 'q3_intro_cs');
-      const q4Ref = doc(firestore, 'questions', 'q1_adv_algo');
-      const q5Ref = doc(firestore, 'questions', 'q2_adv_algo');
-
-      batch.set(q1Ref, {
-        id: 'q1_intro_cs',
-        text: 'The course objectives were clear.',
-        type: 'likert',
-      });
-      batch.set(q2Ref, {
-        id: 'q2_intro_cs',
-        text: 'The instructor was effective in teaching the material.',
-        type: 'likert',
-      });
-      batch.set(q3Ref, {
-        id: 'q3_intro_cs',
-        text: 'What was your favorite part of the course?',
-        type: 'short-answer',
-      });
-      batch.set(q4Ref, {
-        id: 'q1_adv_algo',
-        text: 'The assignments were challenging and relevant.',
-        type: 'yes-no',
-      });
-      batch.set(q5Ref, {
-        id: 'q2_adv_algo',
-        text: 'Which topic did you find most difficult?',
-        type: 'multiple-choice',
-        options: [
-          'Dynamic Programming',
-          'Graph Algorithms',
-          'NP-Completeness',
-          'Amortized Analysis',
-        ],
-      });
+      const q1Ref = doc(firestore, 'questions', 'q1_te');
+      batch.set(q1Ref, { id: 'q1_te', text: 'The teacher explains lessons clearly.', type: 'Likert', category: 'Teaching Effectiveness' });
+      const q2Ref = doc(firestore, 'questions', 'q2_c');
+      batch.set(q2Ref, { id: 'q2_c', text: 'Does the teacher arrive on time?', type: 'YesNo', category: 'Professionalism' });
+      const q3Ref = doc(firestore, 'questions', 'q3_sa');
+      batch.set(q3Ref, { id: 'q3_sa', text: 'What can the teacher improve?', type: 'ShortAnswer', category: 'Comments' });
 
       // --- 4. Seed Evaluation Forms ---
-      const form1Id = 'form1_intro_cs';
+      const form1Id = 'FORM-001';
       const form1Ref = doc(firestore, 'evaluationForms', form1Id);
       batch.set(form1Ref, {
         id: form1Id,
-        name: 'CS101: Introduction to Computer Science',
-        description: 'Fall 2024 evaluation for the introductory CS course.',
+        subject: 'Database Management Systems',
+        description: 'Midterm Evaluation for DBMS.',
         teacherId: teacherId,
-        questionIds: ['q1_intro_cs', 'q2_intro_cs', 'q3_intro_cs'],
+        questionIds: ['q1_te', 'q2_c', 'q3_sa'],
+        status: 'Active',
+        dueDate: '2026-02-10'
       });
 
-      const form2Id = 'form2_adv_algo';
+      const form2Id = 'FORM-002';
       const form2Ref = doc(firestore, 'evaluationForms', form2Id);
       batch.set(form2Ref, {
         id: form2Id,
-        name: 'CS450: Advanced Algorithms',
-        description: 'Fall 2024 evaluation for the advanced algorithms course.',
-        teacherId: teacherId,
-        questionIds: ['q1_adv_algo', 'q2_adv_algo'],
+        subject: 'Web Systems and Technologies',
+        description: 'Midterm Evaluation for WebSys.',
+        teacherId: teacher2Id,
+        questionIds: ['q1_te', 'q2_c'],
+        status: 'Active',
+        dueDate: '2026-02-10'
       });
 
-      // --- 5. Seed an Evaluation Submission ---
-      const submissionRef = doc(collection(firestore, 'evaluationSubmissions'));
-      batch.set(submissionRef, {
-        id: submissionRef.id,
+      // --- 5. Seed Evaluation Submissions ---
+      const submission1Ref = doc(collection(firestore, 'evaluationSubmissions'));
+      batch.set(submission1Ref, {
+        id: submission1Ref.id,
         studentId: studentId,
-        evaluationFormId: form2Id,
-        submissionDate: new Date().toISOString(),
-        responses: ['yes', 'Graph Algorithms'],
-        comments: 'The graph theory part was tough but very rewarding. Great course!',
-        teacherName: 'Mr. David Chen',
+        evaluationFormId: form2Id, // For Ms. Maricel Navarro
+        teacherId: teacher2Id,
+        submittedAt: new Date('2026-01-15T10:00:00').toISOString(),
+        ratings: { teachingEffectiveness: 5, communication: 5, classroomManagement: 5, support: 5, professionalism: 5 },
+        comments: 'Ms. Navarro is a great teacher!',
+        sentiment: 'Positive'
       });
+
+      const submission2Ref = doc(collection(firestore, 'evaluationSubmissions'));
+       batch.set(submission2Ref, {
+        id: submission2Ref.id,
+        studentId: "ANONYMOUS_STUDENT_1",
+        evaluationFormId: form1Id, // For Mr. Kenneth Mendoza
+        teacherId: teacherId,
+        submittedAt: new Date().toISOString(),
+        ratings: { teachingEffectiveness: 5, communication: 4, classroomManagement: 4, support: 5, professionalism: 5 },
+        comments: "The teacher explains complicated topics clearly and gives examples.",
+        sentiment: 'Positive'
+      });
+
 
       await batch.commit();
 
@@ -347,3 +357,5 @@ export default function AdminDashboard() {
     </div>
   );
 }
+
+    

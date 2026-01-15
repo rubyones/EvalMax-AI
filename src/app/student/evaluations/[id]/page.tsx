@@ -23,19 +23,22 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useState } from 'react';
 import { useCollection } from '@/firebase';
-import { Teacher } from '@/lib/types';
+import { Teacher, Question, EvaluationForm } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 export default function EvaluationPage({ params }: { params: { id: string } }) {
   const router = useRouter();
+  const { toast } = useToast();
   const { firestore, user } = useFirebase();
   const [responses, setResponses] = useState<{ [key: string]: string }>({});
+  const [ratings, setRatings] = useState<{ [key: string]: number }>({});
   const [comments, setComments] = useState('');
 
   const formRef = useMemoFirebase(
     () => (firestore ? doc(firestore, 'evaluationForms', params.id) : null),
     [firestore, params.id]
   );
-  const { data: evaluationForm, isLoading: isLoadingForm } = useDoc(formRef);
+  const { data: evaluationForm, isLoading: isLoadingForm } = useDoc<EvaluationForm>(formRef);
 
   const teacherRef = useMemoFirebase(() => {
     if (!firestore || !evaluationForm?.teacherId) return null;
@@ -44,7 +47,7 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
   const { data: teacher } = useDoc<Teacher>(teacherRef);
 
   const questionsQuery = useMemoFirebase(() => {
-    if (!firestore || !evaluationForm?.questionIds) return null;
+    if (!firestore || !evaluationForm?.questionIds?.length) return null;
     return query(
       collection(firestore, 'questions'),
       where('id', 'in', evaluationForm.questionIds)
@@ -52,34 +55,62 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
   }, [firestore, evaluationForm]);
 
   const { data: questions, isLoading: isLoadingQuestions } =
-    useCollection(questionsQuery);
+    useCollection<Question>(questionsQuery);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !firestore) return;
+    if (!user || !firestore || !evaluationForm) return;
+
+    // Extract likert scores for rating object
+    const finalRatings: Record<string, number> = {};
+    if (questions) {
+      questions.forEach(q => {
+        if(q.type === 'Likert' && q.category) {
+            // This is a simplified aggregation. A real app might average multiple questions per category.
+            finalRatings[q.category.replace(/\s+/g, '')] = ratings[q.id] || 0;
+        }
+      });
+    }
 
     const submissionData = {
       studentId: user.uid,
       evaluationFormId: params.id,
-      submissionDate: new Date().toISOString(),
-      responses:
-        questions?.map((q) => responses[q.id] || 'Not Answered') || [],
+      teacherId: evaluationForm.teacherId,
+      submittedAt: new Date().toISOString(),
+      ratings: finalRatings,
       comments: comments,
-      teacherName: teacher?.name || 'N/A',
+      sentiment: 'Neutral', // Placeholder, real sentiment would be analyzed
     };
 
     const submissionsCol = collection(firestore, 'evaluationSubmissions');
     addDocumentNonBlocking(submissionsCol, submissionData);
 
+    toast({
+      title: "Evaluation Submitted!",
+      description: "Thank you for your feedback.",
+    })
     router.push('/student');
   };
 
+  const handleRatingChange = (questionId: string, value: string) => {
+     const likertScores: Record<string, number> = {
+        'strongly-disagree': 1,
+        'disagree': 2,
+        'neutral': 3,
+        'agree': 4,
+        'strongly-agree': 5,
+     };
+     setRatings(prev => ({ ...prev, [questionId]: likertScores[value] || 0 }));
+  };
+  
   const handleResponseChange = (questionId: string, value: string) => {
     setResponses((prev) => ({ ...prev, [questionId]: value }));
   };
 
-  if (isLoadingForm || isLoadingQuestions) {
-    return <div>Loading...</div>;
+  const isLoading = isLoadingForm || isLoadingQuestions;
+
+  if (isLoading) {
+    return <div className="max-w-4xl mx-auto">Loading evaluation...</div>;
   }
 
   return (
@@ -93,7 +124,7 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle className="font-headline text-3xl">
-            {evaluationForm?.name}
+            {evaluationForm?.subject}
           </CardTitle>
           <CardDescription>{evaluationForm?.description}</CardDescription>
         </CardHeader>
@@ -104,10 +135,10 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
                 <Label className="font-medium text-base mb-3 block">
                   {index + 1}. {q.text}
                 </Label>
-                {q.type === 'likert' && (
+                {q.type === 'Likert' && (
                   <RadioGroup
-                    onValueChange={(value) => handleResponseChange(q.id, value)}
-                    className="flex items-center space-x-2 md:space-x-6"
+                    onValueChange={(value) => handleRatingChange(q.id, value)}
+                    className="flex flex-wrap items-center gap-y-2 gap-x-2 md:gap-x-6"
                   >
                     <div className="flex items-center space-x-2">
                       <RadioGroupItem
@@ -137,44 +168,29 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
                     </div>
                   </RadioGroup>
                 )}
-                {q.type === 'yes-no' && (
+                {q.type === 'YesNo' && (
                   <RadioGroup
                     onValueChange={(value) => handleResponseChange(q.id, value)}
                     className="flex items-center space-x-6"
                   >
                     <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="yes" id={`q${q.id}-yes`} />
+                      <RadioGroupItem value="Yes" id={`q${q.id}-yes`} />
                       <Label htmlFor={`q${q.id}-yes`}>Yes</Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="no" id={`q${q.id}-no`} />
+                      <RadioGroupItem value="No" id={`q${q.id}-no`} />
                       <Label htmlFor={`q${q.id}-no`}>No</Label>
                     </div>
                   </RadioGroup>
                 )}
-                {q.type === 'multiple-choice' && (
-                  <RadioGroup
-                    onValueChange={(value) => handleResponseChange(q.id, value)}
-                    className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-                  >
-                    {q.options?.map((option: string) => (
-                      <div className="flex items-center space-x-2" key={option}>
-                        <RadioGroupItem
-                          value={option}
-                          id={`q${q.id}-${option}`}
-                        />
-                        <Label htmlFor={`q${q.id}-${option}`}>{option}</Label>
-                      </div>
-                    ))}
-                  </RadioGroup>
-                )}
-                {q.type === 'short-answer' && (
+                {q.type === 'ShortAnswer' && (
                   <Textarea
                     id={`q${q.id}-short`}
                     placeholder="Your answer..."
-                    onChange={(e) =>
-                      handleResponseChange(q.id, e.target.value)
-                    }
+                    onChange={(e) => {
+                      // This type of question contributes to the main `comments` field
+                      setComments(e.target.value)
+                    }}
                     className="text-base"
                   />
                 )}
@@ -209,3 +225,5 @@ export default function EvaluationPage({ params }: { params: { id: string } }) {
     </div>
   );
 }
+
+    

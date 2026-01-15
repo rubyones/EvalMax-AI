@@ -13,33 +13,59 @@ export type NavItem = {
   icon: LucideIcon;
 };
 
+export interface Student {
+    id: string;
+    studentId: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    course: string;
+    yearLevel: number;
+    section: string;
+}
+
+export interface Teacher {
+    id: string;
+    teacherID: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    department: string;
+    subjects: string[];
+}
+
 export interface EvaluationForm {
     id: string;
-    name: string;
+    subject: string;
     description: string;
     questionIds: string[];
     teacherId: string;
+    status: 'Active' | 'Archived';
+    dueDate: string;
 }
 
 export interface Question {
     id: string;
     text: string;
-    type: 'likert' | 'yes-no' | 'short-answer' | 'multiple-choice';
-    options?: string[];
+    type: 'Likert' | 'YesNo' | 'ShortAnswer';
+    category?: 'Teaching Effectiveness' | 'Communication' | 'Classroom Management' | 'Support' | 'Professionalism' | 'Comments';
 }
 
 export interface EvaluationSubmission {
     id: string;
     studentId: string;
     evaluationFormId: string;
-    submissionDate: string;
-    responses: string[];
+    teacherId: string;
+    submittedAt: string;
+    ratings: {
+        teachingEffectiveness?: number;
+        communication?: number;
+        classroomManagement?: number;
+        support?: number;
+        professionalism?: number;
+    };
     comments?: string;
-    teacherName?: string;
+    sentiment?: 'Positive' | 'Neutral' | 'Negative';
 }
 
-export interface Teacher {
-    id: string;
-    name: string;
-    email: string;
-}
+    
