@@ -17,30 +17,42 @@ import {
   initiateEmailSignIn,
 } from '@/firebase/non-blocking-login';
 import { useRouter } from 'next/navigation';
-import React from 'react';
+import React, { useState } from 'react';
 
 function LoginForm({ role }: { role: 'student' | 'teacher' | 'admin' }) {
   const roleCapitalized = role.charAt(0).toUpperCase() + role.slice(1);
   const auth = useAuth();
   const router = useRouter();
 
-  const email = `${role}@evalmax.edu`;
-  const password = 'password';
+  const [email, setEmail] = useState(`${role}@evalmax.edu`);
+  const [password, setPassword] = useState('password');
 
   const handleLogin = () => {
     initiateEmailSignIn(auth, email, password);
-    router.push(`/${role}`);
+    router.push(role === 'admin' ? '/admin' : `/${role}`);
   };
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2 rounded-md bg-muted/50 p-4 text-sm">
-        <p><strong>Email:</strong> {email}</p>
-        <p><strong>Password:</strong> {password}</p>
+       <div className="space-y-2">
+        <Label htmlFor={`email-${role}`}>Email</Label>
+        <Input
+          id={`email-${role}`}
+          type="email"
+          placeholder="email@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
       </div>
-      <p className="text-center text-sm text-muted-foreground">
-        Click below to log in as a {role}.
-      </p>
+      <div className="space-y-2">
+        <Label htmlFor={`password-${role}`}>Password</Label>
+        <Input 
+          id={`password-${role}`} 
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </div>
       <Button
         onClick={handleLogin}
         className="w-full font-bold bg-accent text-accent-foreground shadow-lg hover:bg-accent/90 focus-visible:ring-accent transform hover:scale-105 transition-transform"
